@@ -1,0 +1,8 @@
+{
+  "name": "hua-mandarin",
+  "version": "0.1.0",
+  "description": "HUA 花 - plataforma de mandarín (Fases 1-2). Sin dependencias.",
+  "main": "server.js",
+  "scripts": { "start": "node server.js" },
+  "engines": { "node": ">=16" }
+}
