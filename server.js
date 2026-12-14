@@ -77,6 +77,10 @@ body{font-weight:600}h1,h2,h3{font-weight:800;letter-spacing:-.01em}
 .chip{display:inline-block;background:var(--surface);color:var(--ink);border:2px solid var(--line);border-bottom-width:5px;border-radius:14px;padding:8px 18px;font:700 26px "Noto Serif SC",serif;cursor:pointer;margin:5px}.chip.used{opacity:.25;pointer-events:none}
 .ansline{min-height:70px;border-bottom:2px solid var(--line);margin:18px 0;padding-bottom:6px}
 .step{animation:slide .3s ease}@keyframes slide{from{opacity:0;transform:translateY(14px)}}
+.wrow{display:flex;align-items:center;gap:16px;margin-bottom:10px;padding:14px 18px;flex-wrap:wrap}.whz{font:700 34px "Noto Serif SC",serif;min-width:96px}.py2{font-weight:800;color:var(--sky)}
+.wact{display:flex;gap:6px;align-items:center;flex-wrap:wrap}.wact .pill{padding:3px 12px;font-size:12px;font-weight:700}.tabs{display:flex;gap:8px;flex-wrap:wrap;margin:18px 0}
+.hide{filter:blur(7px);transition:filter .2s}.hide:hover{filter:none}.spk2{background:none;border:0;color:var(--sky);font:800 13px Nunito,sans-serif;cursor:pointer;padding:0}
+.gs{display:flex;gap:10px;flex-wrap:wrap;width:100%;justify-content:center}.gs .btn{padding:12px 20px;font-size:14px}.gb0{background:var(--bad)!important;color:#fff!important;box-shadow:0 4px 0 #8f3a3a!important}.gb1{background:var(--sky)!important;color:var(--on-sky)!important;box-shadow:0 4px 0 var(--sky-d)!important}
 </style></head>
 <body><div id="app"></div>
 <script>
@@ -165,7 +169,7 @@ function finish(app){
  var acc=L.qs?Math.round(L.qc/L.qs*100):100,xp=10+(L.err?0:5);
  if(!L.fin){L.fin=true;S.xp+=xp;var t=dk(new Date());S.activity[t]=(S.activity[t]||0)+xp;
   if(S.done.indexOf(L.l.id)<0)S.done.push(L.l.id);
-  L.l.steps.forEach(function(s){if(s.t==='teach'&&S.seen.indexOf(s.zh)<0)S.seen.push(s.zh)});
+  L.l.steps.forEach(function(s){if(s.t==='teach'&&S.seen.indexOf(s.zh)<0){S.seen.push(s.zh);addSrs(s.zh)}});
   S.words=S.seen.length;var m={};S.seen.join('').split('').forEach(function(c){var k=c.charCodeAt(0);if(k>=19968&&k<=40959)m[c]=1});S.chars=Object.keys(m).length;save()}
  app.innerHTML='<div class="ls"><div class="lb" style="text-align:center;padding-top:12vh"><div class="hz step" style="color:var(--sage)">花</div><h1 style="font-size:34px">¡Lección completada!</h1><p class="muted">'+L.l.title+'</p><div class="grid g2" style="max-width:380px;margin:26px auto 0"><div class="card"><div class="muted">XP ganado</div><div class="big">+'+xp+'</div></div><div class="card"><div class="muted">Precisión</div><div class="big">'+acc+'%</div></div></div></div><div class="foot"><div><span></span><a class="btn" href="#/curriculum">Continuar</a></div></div></div>'}
 document.addEventListener('click',function(e){var t=e.target.closest('[data-l]');if(!t||!L)return;var a=t.dataset.l,s=L.q[0];
@@ -180,8 +184,67 @@ document.addEventListener('click',function(e){var t=e.target.closest('[data-l]')
  else return;
  save();renderLesson()});
 
+
+var W={},CAT={u1l1:'Tonos',u1l2:'Básico',u1l3:'Cortesía'},R=null,VF='all';
+LESSONS.forEach(function(l){l.steps.forEach(function(s){if(s.t==='teach')W[s.zh]={zh:s.zh,py:s.py,es:s.es,cat:CAT[l.id]}})});
+function word(z){return W[z]||S.custom.filter(function(w){return w.zh===z})[0]||{zh:z,py:'',es:'',cat:''}}
+function addSrs(z){if(!S.srs[z])S.srs[z]={ef:2.5,n:0,iv:0,due:dk(new Date()),lapses:0,mark:''}}
+function ensureSrs(){S.seen.forEach(addSrs);S.custom.forEach(function(w){addSrs(w.zh)})}
+function dueList(){var t=dk(new Date());return Object.keys(S.srs).filter(function(z){return S.srs[z].due<=t}).sort(function(a,b){return S.srs[b].lapses-S.srs[a].lapses||(S.srs[a].due<S.srs[b].due?-1:1)})}
+function mastered(c){return c.mark==='mastered'||c.iv>=21}
+function isHard(c){return c.mark==='hard'||c.lapses>=2||c.ef<1.8}
+function stat(c){return mastered(c)?'Dominada':c.n===0?(c.lapses?'Olvidada':'Nueva'):'Aprendiendo'}
+// SM-2 simplificado. g: 0 otra vez, 1 difícil, 2 bien, 3 fácil
+function grade(c,g){
+ if(g===0){c.n=0;c.iv=0;c.lapses++;c.ef=Math.max(1.3,c.ef-.2)}
+ else{c.n++;var b=c.n===1?1:c.n===2?3:Math.round(c.iv*c.ef);
+  if(g===1){b=Math.max(1,Math.round(c.iv*1.2));c.ef=Math.max(1.3,c.ef-.15)}
+  if(g===3){b=Math.round(Math.max(b,1)*1.4)+(c.n===1?2:0);c.ef+=.15}
+  c.iv=Math.max(1,b)}
+ c.due=dk(sh(c.iv))}
+function reviewCard(){var n=dueList().length,t=Object.keys(S.srs).length;return '<div class="card" style="margin-top:16px;display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap"><div><h2 style="font-size:20px">Repaso espaciado</h2><p class="muted" style="margin:2px 0 0">'+(t?(n?n+' palabras listas para repasar hoy.':'Nada pendiente hoy. Buen trabajo.'):'Completa una lección para empezar a repasar vocabulario.')+'</p></div>'+(n?'<a class="btn" href="#/review">Repasar ('+n+')</a>':'')+'</div>'}
+function vocab(){
+ var ks=Object.keys(S.srs),n=dueList().length,t=dk(new Date()),f={all:'Todas',due:'Para repasar',hard:'Difíciles',done:'Dominadas'},
+ ok=S.rev[1]?Math.round(S.rev[0]/S.rev[1]*100)+'%':'—',
+ st=function(l,v){return '<div class="card"><span class="muted">'+l+'</span><div class="big">'+v+'</div></div>'};
+ var list=ks.filter(function(z){var c=S.srs[z];return VF==='all'||(VF==='due'&&c.due<=t)||(VF==='hard'&&isHard(c))||(VF==='done'&&mastered(c))});
+ var rows=list.map(function(z){var c=S.srs[z],w=word(z),mk=function(v,l){return '<button class="pill'+(c.mark===v?' on':'')+'" data-w="mark" data-z="'+esc(z)+'" data-v="'+v+'">'+l+'</button>'};
+  return '<div class="card wrow"><div class="whz">'+esc(z)+'</div><div style="flex:1;min-width:150px"><div class="py2'+(S.prefs.pinyin?'':' hide')+'">'+esc(w.py)+'</div><div>'+esc(w.es)+'</div><div class="muted" style="font-size:12px">'+esc(w.cat)+' · '+(c.due<=t?'repaso: hoy':'próximo repaso: '+c.due)+(TTS?' · <button class="spk2" data-w="sayw" data-z="'+esc(z)+'">Escuchar</button>':'')+'</div></div><div class="wact"><span class="chip2">'+stat(c)+'</span>'+mk('easy','Fácil')+mk('hard','Difícil')+mk('mastered','Dominada')+'</div></div>'}).join('');
+ var tabs=Object.keys(f).map(function(k){return '<button class="pill'+(VF===k?' on':'')+'" data-w="filter" data-v="'+k+'">'+f[k]+'</button>'}).join('');
+ return '<div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:16px;margin-bottom:20px"><h1 style="font-size:32px">Vocabulario <span class="han" style="color:var(--sage)">词汇</span></h1>'+(n?'<a class="btn" href="#/review">Repasar ahora ('+n+')</a>':'<button class="btn" disabled>Sin repasos pendientes</button>')+'</div>'
+ +'<div class="grid g6" style="grid-template-columns:repeat(auto-fit,minmax(150px,1fr))">'+st('Para hoy',n)+st('En repaso',ks.length)+st('Dominadas',ks.filter(function(z){return mastered(S.srs[z])}).length)+st('Retención',ok)+'</div>'
+ +'<div class="tabs">'+tabs+'</div>'+(rows||'<div class="empty"><h3 style="font-size:18px">Aquí no hay palabras todavía</h3><p class="muted">Las palabras entran en repaso al completar una lección. También puedes añadir las tuyas abajo.</p></div>')
+ +'<div class="card" style="margin-top:20px"><h2 style="font-size:19px">Añadir palabra propia</h2><p class="muted" style="margin:2px 0 12px">Tu lista personal. El pinyin y el significado los pones tú: no se verifican.</p><div style="display:flex;gap:10px;flex-wrap:wrap"><input type="text" id="cw-zh" placeholder="汉字" style="width:110px"><input type="text" id="cw-py" placeholder="pinyin" style="width:150px"><input type="text" id="cw-es" placeholder="significado" style="flex:1;min-width:150px"><button class="btn" data-w="add">Añadir</button></div></div>'}
+function spkR(t){return TTS?'<div><button class="spk" data-r="say" data-t="'+esc(t)+'">Escuchar</button></div>':''}
+function renderReview(){
+ var app=document.getElementById('app');
+ if(!R){var q=dueList();if(!q.length){location.hash='#/vocabulary';return}R={q:q,show:false,d:0,n:q.length,ok:0,g:0,fin:false,xp:0}}
+ app.className='';theme();
+ if(!R.q.length){
+  if(!R.fin){R.fin=true;R.xp=Math.max(5,Math.min(20,R.n*2));S.xp+=R.xp;var t=dk(new Date());S.activity[t]=(S.activity[t]||0)+R.xp;save()}
+  app.innerHTML='<div class="ls"><div class="lb" style="text-align:center;padding-top:12vh"><div class="hz step" style="color:var(--sage)">花</div><h1 style="font-size:34px">Repaso terminado</h1><div class="grid g2" style="max-width:380px;margin:26px auto 0"><div class="card"><div class="muted">XP ganado</div><div class="big">+'+R.xp+'</div></div><div class="card"><div class="muted">Recordadas</div><div class="big">'+(R.g?Math.round(R.ok/R.g*100):100)+'%</div></div></div></div><div class="foot"><div><span></span><a class="btn" href="#/vocabulary">Continuar</a></div></div></div>';return}
+ var z=R.q[0],w=word(z),b='<div class="tcard step"><p class="muted">¿Qué significa?</p><div class="hz">'+esc(z)+'</div>'+(R.show?'<div class="py">'+esc(w.py)+'</div><div class="es">'+esc(w.es)+'</div>'+spkR(z):'')+'</div>';
+ var f=R.show?'<div class="gs"><button class="btn gb0" data-r="g" data-g="0">Otra vez</button><button class="btn gb1" data-r="g" data-g="1">Difícil</button><button class="btn" data-r="g" data-g="2">Bien</button><button class="btn" data-r="g" data-g="3">Fácil</button></div>':'<button class="btn" data-r="show">Mostrar respuesta</button>';
+ app.innerHTML='<div class="ls"><div class="lt"><button class="x" data-r="exit" aria-label="Salir">×</button><div class="pb"><i style="width:'+(R.d/R.n*100)+'%"></i></div></div><div class="lb">'+b+'</div><div class="foot"><div>'+f+'</div></div></div>'}
+document.addEventListener('click',function(e){var t=e.target.closest('[data-r]');if(!t||!R)return;var a=t.dataset.r;
+ if(a==='say'){say(t.dataset.t);return}
+ if(a==='exit'){R=null;location.hash='#/vocabulary';return}
+ if(a==='show')R.show=true;
+ else if(a==='g'){var z=R.q.shift(),g=+t.dataset.g;grade(S.srs[z],g);S.rev[1]++;S.skills.vocab[0]++;R.g++;if(g>=2){S.rev[0]++;S.skills.vocab[1]++;R.ok++}
+  if(g===0)R.q.push(z);else R.d++;R.show=false}
+ else return;
+ save();renderReview()});
+document.addEventListener('click',function(e){var t=e.target.closest('[data-w]');if(!t)return;var a=t.dataset.w,z=t.dataset.z;
+ if(a==='filter')VF=t.dataset.v;
+ else if(a==='sayw'){say(z);return}
+ else if(a==='mark'){var c=S.srs[z],v=t.dataset.v;if(!c)return;
+  if(c.mark===v)c.mark='';else{c.mark=v;if(v==='mastered'){c.iv=Math.max(c.iv,30);c.n=Math.max(c.n,3);c.due=dk(sh(c.iv))}else if(v==='hard'){c.ef=Math.min(c.ef,1.7);c.iv=0;c.due=dk(new Date())}else c.ef+=.3}}
+ else if(a==='add'){var h=document.getElementById('cw-zh').value.trim(),p=document.getElementById('cw-py').value.trim(),m=document.getElementById('cw-es').value.trim();
+  if(!h||!m||S.srs[h])return;S.custom.push({zh:h,py:p,es:m,cat:'Mis palabras'});addSrs(h)}
+ else return;
+ save();render()});
 var K='hua:v1',drawer=false;
-function def(){return{name:'',prefs:{theme:'system',goal:30,collapsed:false,pinyin:true},xp:0,activity:{},done:[],seen:[],words:0,chars:0,skills:{writing:[0,0],speaking:[0,0],listening:[0,0],reading:[0,0],grammar:[0,0],vocab:[0,0]}}}
+function def(){return{name:'',prefs:{theme:'system',goal:30,collapsed:false,pinyin:true},xp:0,activity:{},done:[],seen:[],srs:{},rev:[0,0],custom:[],words:0,chars:0,skills:{writing:[0,0],speaking:[0,0],listening:[0,0],reading:[0,0],grammar:[0,0],vocab:[0,0]}}}
 var S;try{S=Object.assign(def(),JSON.parse(localStorage.getItem(K)||'{}'));S.prefs=Object.assign(def().prefs,S.prefs)}catch(e){S=def()}
 function save(){try{localStorage.setItem(K,JSON.stringify(S))}catch(e){}}
 function esc(s){return String(s).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
@@ -201,17 +264,19 @@ function dash(){
  return '<div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:flex-end;gap:16px;margin-bottom:24px"><div><h1 style="font-size:34px">'+(S.name?'Hola, '+esc(S.name):'Bienvenido a HUĀ')+' <span class="han" style="color:var(--sage)">你好</span></h1><p class="muted" style="margin:4px 0 0">Nivel actual: Principiante absoluto · '+S.done.length+' de '+TOTAL_LESSONS+' lecciones</p></div>'+contBtn()+'</div>'
  +'<div class="grid g3"><div class="card"><div style="display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap"><div><h2 style="font-size:20px">Objetivo de hoy</h2><span class="muted">'+today+' de '+goal+' XP</span></div><label class="muted">Meta diaria <select data-act="goal">'+opts+'</select> XP</label></div><div class="bar" style="margin-top:12px"><i style="width:'+Math.min(100,today/goal*100)+'%"></i></div><div class="chart">'+bars+'</div></div>'
  +'<div class="grid g2">'+stat('Racha',streak()+' días')+stat('XP total',S.xp)+stat('Palabras',S.words)+stat('Caracteres',S.chars,1)+'</div></div>'
- +'<div class="card" style="margin-top:16px"><h2 style="font-size:20px">Habilidades</h2><p class="muted" style="margin:2px 0 14px">Precisión calculada con tus ejercicios reales (aciertos ÷ intentos).</p><div class="grid g6">'+sk+'</div></div>'}
+ +reviewCard()+'<div class="card" style="margin-top:16px"><h2 style="font-size:20px">Habilidades</h2><p class="muted" style="margin:2px 0 14px">Precisión calculada con tus ejercicios reales (aciertos ÷ intentos).</p><div class="grid g6">'+sk+'</div></div>'}
 function settings(){
  var th=[['system','Sistema'],['light','Claro'],['dark','Oscuro']].map(function(t){return '<button class="pill'+(S.prefs.theme===t[0]?' on':'')+'" data-act="theme" data-v="'+t[0]+'">'+t[1]+'</button>'}).join(' ');
  return '<h1 style="font-size:32px;margin-bottom:16px">Ajustes <span class="han" style="color:var(--sage)">设置</span></h1><div class="card" style="max-width:560px;display:grid;gap:20px"><label>Tu nombre<br><input type="text" data-act="name" value="'+esc(S.name)+'" placeholder="Opcional" style="width:100%;margin-top:4px"></label><div>Tema<br><div style="margin-top:6px;display:flex;gap:8px">'+th+'</div></div><label><input type="checkbox" data-act="pinyin"'+(S.prefs.pinyin?' checked':'')+'> Mostrar pinyin por defecto (podrás ocultarlo para entrenar el reconocimiento)</label><small class="muted">Tus datos se guardan en este navegador (localStorage).</small></div>'}
 function module(n){return '<h1 style="font-size:32px">'+n[1]+' <span class="han" style="color:var(--sage)">'+n[2]+'</span></h1><p class="muted">'+n[4]+'</p><div class="card" style="max-width:640px;margin-top:16px"><h2 style="font-size:19px">Se construye en la Fase '+n[3]+'</h2><ul class="pl">'+n[5].map(function(t){return '<li>'+t+'</li>'}).join('')+'</ul></div>'}
 function render(){
+ ensureSrs();
+ if(location.hash==='#/review'){renderReview();return}
  if(location.hash.indexOf('#/lesson/')===0){renderLesson();return}
- L=null;
+ L=null;R=null;
  var p=(location.hash||'#/').slice(1)||'/',cur=NAV.filter(function(n){return n[0]===p})[0]||NAV[0];
  var links=NAV.map(function(n){return '<a href="#'+n[0]+'" class="'+(n[0]===cur[0]?'on':'')+'" title="'+n[1]+'"><span class="lbl">'+n[1]+'</span><span class="han">'+(S.prefs.collapsed?n[2].slice(0,2):n[2])+'</span></a>'}).join('');
- var page=cur[0]==='/'?dash():cur[0]==='/settings'?settings():cur[0]==='/curriculum'?path():module(cur);
+ var page=cur[0]==='/'?dash():cur[0]==='/settings'?settings():cur[0]==='/curriculum'?path():cur[0]==='/vocabulary'?vocab():module(cur);
  var app=document.getElementById('app');app.className=S.prefs.collapsed?'col':'';
  app.innerHTML='<div class="scrim'+(drawer?' open':'')+'" data-act="close"></div><aside class="side'+(drawer?' open':'')+'"><div class="brand"><span class="han">花</span><span class="t">HUĀ</span></div><nav class="nav">'+links+'</nav><button class="collapse" data-act="collapse"><span class="lbl">Contraer menú</span><span>⇔</span></button></aside><div class="main"><header class="top"><button class="ico burger" data-act="open">Menú</button><span class="chips"><span class="chip2"><b>'+streak()+'</b> racha</span><span class="chip2"><b>'+S.xp+'</b> XP</span></span><button class="ico" data-act="dark">'+(isDark()?'Modo claro':'Modo oscuro')+'</button></header><main class="wrap">'+page+'</main></div>';
  theme()}
