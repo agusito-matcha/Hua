@@ -81,6 +81,7 @@ body{font-weight:600}h1,h2,h3{font-weight:800;letter-spacing:-.01em}
 .wact{display:flex;gap:6px;align-items:center;flex-wrap:wrap}.wact .pill{padding:3px 12px;font-size:12px;font-weight:700}.tabs{display:flex;gap:8px;flex-wrap:wrap;margin:18px 0}
 .hide{filter:blur(7px);transition:filter .2s}.hide:hover{filter:none}.spk2{background:none;border:0;color:var(--sky);font:800 13px Nunito,sans-serif;cursor:pointer;padding:0}
 .gs{display:flex;gap:10px;flex-wrap:wrap;width:100%;justify-content:center}.gs .btn{padding:12px 20px;font-size:14px}.gb0{background:var(--bad)!important;color:#fff!important;box-shadow:0 4px 0 #8f3a3a!important}.gb1{background:var(--sky)!important;color:var(--on-sky)!important;box-shadow:0 4px 0 var(--sky-d)!important}
+.toast{position:fixed;left:50%;bottom:90px;transform:translateX(-50%);background:var(--ink);color:var(--canvas);padding:10px 20px;border-radius:14px;font-weight:700;z-index:99}
 </style></head>
 <body><div id="app"></div>
 <script>
@@ -136,8 +137,17 @@ O('Ordena: «Estoy bien»',['我','很','好'],'我很好','Orden: sujeto + 很 
 O('Ordena: «¿Cómo estás?»',['你','好','吗'],'你好吗','La partícula 吗 va al final de la frase.'),
 M('Pisas a alguien sin querer. ¿Qué dices?',['对不起','没关系','不客气','再见'],0,'对不起 es «lo siento».',{hz:1}),
 M('¿Qué significa 没关系?',['no pasa nada','lo siento','de nada','estoy bien'],0,'Es lo que se responde a 对不起.')]}];
-var TOTAL_LESSONS=LESSONS.length,L=null,TTS='speechSynthesis' in window;
-function say(t){if(!TTS)return;speechSynthesis.cancel();var u=new SpeechSynthesisUtterance(t);u.lang='zh-CN';u.rate=.8;speechSynthesis.speak(u)}
+var TOTAL_LESSONS=LESSONS.length,L=null,TTS=true;
+var AU=null;
+function toast(m){var d=document.createElement('div');d.className='toast';d.textContent=m;document.body.appendChild(d);setTimeout(function(){d.remove()},3000)}
+function say(t){
+ try{if(AU)AU.pause()}catch(e){}
+ AU=new Audio('/tts?t='+encodeURIComponent(t));AU.playbackRate=.9;
+ var fb=function(){if('speechSynthesis' in window){speechSynthesis.cancel();var u=new SpeechSynthesisUtterance(t);u.lang='zh-CN';u.rate=.8;speechSynthesis.speak(u)}else toast('No se pudo reproducir el audio')};
+ AU.onerror=fb;var p=AU.play();if(p&&p.catch)p.catch(function(e){if(!e||e.name!=='AbortError')fb()})}
+document.addEventListener('click',function(e){if(!e.target.closest('[data-test]'))return;var m=document.getElementById('tmsg'),a=new Audio('/tts?t='+encodeURIComponent('你好，欢迎来到花'));
+ m.textContent='Cargando audio…';a.onerror=function(){m.textContent='El servidor no pudo generar el audio. Mira los registros (Logs) de Render.'};
+ a.play().then(function(){m.textContent='Se está reproduciendo. Si no oyes nada, sube el volumen o revisa que el Chromebook no esté en silencio.'}).catch(function(){m.textContent='No se pudo reproducir el audio.'})});
 function shuf(a){for(var i=a.length-1;i>0;i--){var j=Math.floor(Math.random()*(i+1)),t=a[i];a[i]=a[j];a[j]=t}return a}
 function nextLesson(){for(var i=0;i<LESSONS.length;i++)if(S.done.indexOf(LESSONS[i].id)<0)return LESSONS[i];return null}
 function unlockedIx(){var n=nextLesson();return n?LESSONS.indexOf(n):LESSONS.length-1}
@@ -267,7 +277,7 @@ function dash(){
  +reviewCard()+'<div class="card" style="margin-top:16px"><h2 style="font-size:20px">Habilidades</h2><p class="muted" style="margin:2px 0 14px">Precisión calculada con tus ejercicios reales (aciertos ÷ intentos).</p><div class="grid g6">'+sk+'</div></div>'}
 function settings(){
  var th=[['system','Sistema'],['light','Claro'],['dark','Oscuro']].map(function(t){return '<button class="pill'+(S.prefs.theme===t[0]?' on':'')+'" data-act="theme" data-v="'+t[0]+'">'+t[1]+'</button>'}).join(' ');
- return '<h1 style="font-size:32px;margin-bottom:16px">Ajustes <span class="han" style="color:var(--sage)">设置</span></h1><div class="card" style="max-width:560px;display:grid;gap:20px"><label>Tu nombre<br><input type="text" data-act="name" value="'+esc(S.name)+'" placeholder="Opcional" style="width:100%;margin-top:4px"></label><div>Tema<br><div style="margin-top:6px;display:flex;gap:8px">'+th+'</div></div><label><input type="checkbox" data-act="pinyin"'+(S.prefs.pinyin?' checked':'')+'> Mostrar pinyin por defecto (podrás ocultarlo para entrenar el reconocimiento)</label><small class="muted">Tus datos se guardan en este navegador (localStorage).</small></div>'}
+ return '<h1 style="font-size:32px;margin-bottom:16px">Ajustes <span class="han" style="color:var(--sage)">设置</span></h1><div class="card" style="max-width:560px;display:grid;gap:20px"><label>Tu nombre<br><input type="text" data-act="name" value="'+esc(S.name)+'" placeholder="Opcional" style="width:100%;margin-top:4px"></label><div>Tema<br><div style="margin-top:6px;display:flex;gap:8px">'+th+'</div></div><label><input type="checkbox" data-act="pinyin"'+(S.prefs.pinyin?' checked':'')+'> Mostrar pinyin por defecto (podrás ocultarlo para entrenar el reconocimiento)</label><div><button class="btn" data-test="1">Probar audio</button><p class="muted" id="tmsg" style="margin:8px 0 0;font-size:13px">Reproduce una frase en chino para comprobar el sonido.</p></div><small class="muted">Tus datos se guardan en este navegador (localStorage).</small></div>'}
 function module(n){return '<h1 style="font-size:32px">'+n[1]+' <span class="han" style="color:var(--sage)">'+n[2]+'</span></h1><p class="muted">'+n[4]+'</p><div class="card" style="max-width:640px;margin-top:16px"><h2 style="font-size:19px">Se construye en la Fase '+n[3]+'</h2><ul class="pl">'+n[5].map(function(t){return '<li>'+t+'</li>'}).join('')+'</ul></div>'}
 function render(){
  ensureSrs();
@@ -290,8 +300,48 @@ matchMedia('(prefers-color-scheme: dark)').addEventListener('change',function(){
 render();
 </script></body></html>`;
 
-http.createServer((req, res) => {
-  const ok = req.url === '/' || req.url.startsWith('/?');
+// ---- Audio (TTS) ----
+// 1) Si defines AZURE_SPEECH_KEY y AZURE_SPEECH_REGION se usa Azure Speech (voz neuronal zh-CN-XiaoxiaoNeural, capa gratuita).
+// 2) Si no, se usa el endpoint público de Google Translate (no oficial: puede cambiar o limitarse).
+const cache = new Map();
+async function synth(text) {
+  if (cache.has(text)) return cache.get(text);
+  let buf = null;
+  const key = process.env.AZURE_SPEECH_KEY, region = process.env.AZURE_SPEECH_REGION;
+  if (key && region && /^[a-z0-9]+$/i.test(region)) {
+    try {
+      const x = text.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&apos;' }[c]));
+      const r = await fetch(`https://${region}.tts.speech.microsoft.com/cognitiveservices/v1`, {
+        method: 'POST',
+        headers: { 'Ocp-Apim-Subscription-Key': key, 'Content-Type': 'application/ssml+xml', 'X-Microsoft-OutputFormat': 'audio-16khz-128kbitrate-mono-mp3', 'User-Agent': 'hua-mandarin' },
+        body: `<speak version="1.0" xml:lang="zh-CN"><voice name="zh-CN-XiaoxiaoNeural">${x}</voice></speak>`,
+      });
+      if (r.ok) buf = Buffer.from(await r.arrayBuffer());
+      else console.log('Azure TTS error', r.status);
+    } catch (e) { console.log('Azure TTS fallo', e.message); }
+  }
+  if (!buf) {
+    try {
+      const r = await fetch('https://translate.google.com/translate_tts?ie=UTF-8&client=tw-ob&tl=zh-CN&q=' + encodeURIComponent(text), { headers: { 'User-Agent': 'Mozilla/5.0' } });
+      if (r.ok) buf = Buffer.from(await r.arrayBuffer());
+      else console.log('Google TTS error', r.status);
+    } catch (e) { console.log('Google TTS fallo', e.message); }
+  }
+  if (buf && buf.length > 100) { if (cache.size > 500) cache.clear(); cache.set(text, buf); return buf; }
+  return null;
+}
+
+http.createServer(async (req, res) => {
+  const u = new URL(req.url, 'http://localhost');
+  if (u.pathname === '/tts') {
+    const t = (u.searchParams.get('t') || '').trim();
+    if (!t || t.length > 120) { res.writeHead(400); return res.end('Texto no valido'); }
+    const b = await synth(t);
+    if (!b) { res.writeHead(502); return res.end('Sin audio'); }
+    res.writeHead(200, { 'Content-Type': 'audio/mpeg', 'Content-Length': b.length, 'Cache-Control': 'public, max-age=86400' });
+    return res.end(b);
+  }
+  const ok = u.pathname === '/';
   res.writeHead(ok ? 200 : 404, { 'Content-Type': 'text/html; charset=utf-8' });
   res.end(ok ? PAGE : 'No encontrado');
 }).listen(process.env.PORT || 3000, () => console.log('HUĀ en http://localhost:' + (process.env.PORT || 3000)));
